@@ -16,6 +16,46 @@ def create_service(service: schemas.ServiceCreate, db: Session = Depends(databas
     db.refresh(new_service)
     return new_service
 
+# User can request a service (status = "requested")
+@router.post("/request", response_model=schemas.ServiceResponse)
+def request_service(service: schemas.ServiceRequest, db: Session = Depends(database.get_db), current_user: models.User = Depends(auth.get_current_user)):
+    # Verify user owns the vehicle
+    vehicle = db.query(models.Vehicle).filter(models.Vehicle.id == service.vehicle_id).first()
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Vehicle not found")
+    if vehicle.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="You can only request services for your own vehicles")
+    
+    new_service = models.Service(
+        vehicle_id=service.vehicle_id,
+        service_type=service.service_type,
+        scheduled_date=service.scheduled_date,
+        notes=service.notes,
+        status="requested"  # New requests start as "requested"
+    )
+    db.add(new_service)
+    db.commit()
+    db.refresh(new_service)
+    return new_service
+
+# Admin approves a service request
+@router.put("/{service_id}/approve", response_model=schemas.ServiceResponse)
+def approve_service(service_id: int, approval: schemas.ServiceApproval, db: Session = Depends(database.get_db), current_admin: models.User = Depends(auth.get_admin_user)):
+    service = db.query(models.Service).filter(models.Service.id == service_id).first()
+    if not service:
+        raise HTTPException(status_code=404, detail="Service not found")
+    
+    if approval.approved:
+        service.status = "pending"  # Approved -> moves to pending
+        service.technician_id = approval.technician_id
+    else:
+        service.status = "rejected"  # Admin can reject
+        service.notes = f"Rejected: {approval.rejection_reason}" if approval.rejection_reason else "Request rejected"
+    
+    db.commit()
+    db.refresh(service)
+    return service
+
 @router.get("/", response_model=List[schemas.ServiceResponse])
 def read_services(db: Session = Depends(database.get_db), current_user: models.User = Depends(auth.get_current_user)):
     if current_user.role == models.UserRole.ADMIN:

@@ -59,6 +59,19 @@ class ServiceCreate(ServiceBase):
     vehicle_id: int
     technician_id: Optional[int] = None
 
+# User Service Request (without technician assignment)
+class ServiceRequest(BaseModel):
+    vehicle_id: int
+    service_type: str
+    scheduled_date: datetime
+    notes: Optional[str] = None
+
+# Admin Approval Schema
+class ServiceApproval(BaseModel):
+    approved: bool
+    technician_id: Optional[int] = None
+    rejection_reason: Optional[str] = None
+
 class ServiceUpdate(BaseModel):
     status: ServiceStatus
     notes: Optional[str] = None

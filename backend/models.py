@@ -10,6 +10,7 @@ class UserRole(str, enum.Enum):
     USER = "user"
 
 class ServiceStatus(str, enum.Enum):
+    REQUESTED = "requested"
     PENDING = "pending"
     IN_PROGRESS = "in-progress"
     COMPLETED = "completed"
